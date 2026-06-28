@@ -1,16 +1,5 @@
 # SpeakForge_visionX
 
-# 🚀 VisionX Hackathon Project
-
-### Team: APYX
-
----
-
-## 👥 Team Members
-
-* Aryan Pandey
-* Samriddhi Verma
-
 ---
 
 ## 🧠 Project Overview
@@ -174,9 +163,4 @@ VisionX aims to create meaningful impact by:
 
 ---
 
-## 🤝 Acknowledgements
-
-We would like to thank the organizers of **VisionX Hackathon** for providing this opportunity to innovate and build.
-
----
 
