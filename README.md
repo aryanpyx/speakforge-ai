@@ -12,7 +12,6 @@ Our goal was to build a scalable, efficient, and impactful system that demonstra
 
 ## 🎯 Problem Statement
 
-*(Add your specific problem statement here)*
 Example:
 Bridging the gap between technology and real-world communication challenges through AI-driven solutions.
 
