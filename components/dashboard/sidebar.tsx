@@ -17,6 +17,7 @@ import {
   User,
   BookOpen,
   Trophy,
+  Award,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/client"
@@ -51,6 +52,11 @@ const mainNavItems = [
     title: "Achievements",
     href: "/dashboard/achievements",
     icon: Trophy,
+  },
+  {
+    title: "Leaderboard",
+    href: "/dashboard/leaderboard",
+    icon: Award,
   },
 ]
 

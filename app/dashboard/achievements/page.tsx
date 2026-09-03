@@ -392,13 +392,22 @@ export default function AchievementsPage() {
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-          Achievements & Badges
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm sm:text-base">
-          Earn points and level up your rank as you complete real interview practice sessions
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
+            Achievements & Badges
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm sm:text-base">
+            Earn points and level up your rank as you complete real interview practice sessions
+          </p>
+        </div>
+        <Link href="/dashboard/leaderboard">
+          <Button variant="outline" className="rounded-xl gap-2 border-primary/30 hover:bg-primary/10 transition-colors">
+            <Trophy className="w-4 h-4 text-amber-500" />
+            Community Leaderboard
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Button>
+        </Link>
       </div>
 
       {/* Real Stats Overview Cards */}
