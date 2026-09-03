@@ -32,7 +32,7 @@ export default function SignupPage() {
     setIsLoading(true)
     setError(null)
 
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { full_name: name } },
@@ -41,9 +41,11 @@ export default function SignupPage() {
     if (error) {
       setError(error.message)
       setIsLoading(false)
+    } else if (data?.session) {
+      router.push("/dashboard")
+      router.refresh()
     } else {
-      // Supabase may auto-confirm (if email confirmation is disabled)
-      // or require the user to check their inbox
+      // Email confirmation is required by Supabase project settings
       setConfirmed(true)
       setIsLoading(false)
     }
