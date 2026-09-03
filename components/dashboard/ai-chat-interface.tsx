@@ -18,6 +18,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import { useUser } from "@/components/providers/supabase-provider"
+import { saveUserSession } from "@/lib/sessions"
 
 interface Message {
   id: string
@@ -60,6 +62,7 @@ const interviewQuestions: Record<string, string[]> = {
 }
 
 export function AIChatInterface({ interviewType, onEnd }: AIChatInterfaceProps) {
+  const { user } = useUser()
   const [messages, setMessages] = useState<Message[]>([])
   const [inputValue, setInputValue] = useState("")
   const [isRecording, setIsRecording] = useState(false)
@@ -130,6 +133,16 @@ export function AIChatInterface({ interviewType, onEnd }: AIChatInterfaceProps) 
     } else {
       aiResponse = `Excellent! You've completed all the questions in this practice session. Great job!\n\nWould you like to see your feedback summary?`
       setShowFeedback(true)
+
+      if (user?.id) {
+        saveUserSession({
+          userId: user.id,
+          title: `${interviewType.charAt(0).toUpperCase() + interviewType.slice(1)} Interview`,
+          type: "Interactive Practice",
+          score: 88,
+          durationSeconds: Math.max(sessionTime, 45),
+        })
+      }
     }
 
     const aiMessage: Message = {

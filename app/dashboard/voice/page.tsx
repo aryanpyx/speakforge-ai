@@ -64,6 +64,8 @@ import {
   extractCandidateMetrics,
   generateFeedbackReport,
 } from "@/lib/agora/analysis"
+import { useUser } from "@/components/providers/supabase-provider"
+import { saveUserSession } from "@/lib/sessions"
 
 const roles = [
   "Software Engineer",
@@ -82,6 +84,7 @@ const scenarios = [
 ]
 
 export default function VoiceTrainingPage() {
+  const { user } = useUser()
   const [activeTab, setActiveTab] = useState<"interview" | "vocal">("interview")
 
   // Interview Configuration
@@ -277,6 +280,19 @@ export default function VoiceTrainingPage() {
       config.scenario
     )
     setFeedbackReport(report)
+
+    // Automatically persist real session for this user
+    if (user?.id) {
+      saveUserSession({
+        userId: user.id,
+        title: `${config.role} Interview`,
+        type: config.scenario,
+        score: report.overallScore,
+        durationSeconds: Math.max(sessionDuration, 1),
+        wpm: finalMetrics.speakingRateWpm,
+        fillerCount: finalMetrics.fillerWordCount,
+      })
+    }
   }
 
   // Toggle Mute

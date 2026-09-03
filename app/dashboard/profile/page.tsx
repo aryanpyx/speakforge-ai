@@ -15,13 +15,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Textarea } from "@/components/ui/textarea"
 import { createClient } from "@/lib/supabase/client"
 import { useUser } from "@/components/providers/supabase-provider"
-
-const stats = [
-  { label: "Sessions Completed", value: "142", icon: Mic, color: "text-blue-500" },
-  { label: "Avg. Confidence Score", value: "84%", icon: BarChart3, color: "text-emerald-500" },
-  { label: "Goals Achieved", value: "27", icon: Target, color: "text-violet-500" },
-  { label: "Achievements", value: "18", icon: Trophy, color: "text-amber-500" },
-]
+import { getUserSessions, calculateUserStats } from "@/lib/sessions"
 
 const badges = [
   { label: "Early Adopter", variant: "secondary" as const },
@@ -41,6 +35,51 @@ type ProfileForm = {
 export default function ProfilePage() {
   const supabase = createClient()
   const { user } = useUser()
+
+  const [userStats, setUserStats] = useState({
+    totalSessions: 0,
+    averageScore: 0,
+    confidenceLevel: 0,
+  })
+
+  useEffect(() => {
+    if (!user?.id) return
+    getUserSessions(user.id).then((sess) => {
+      const computed = calculateUserStats(sess)
+      setUserStats({
+        totalSessions: computed.totalSessions,
+        averageScore: computed.averageScore,
+        confidenceLevel: computed.confidenceLevel,
+      })
+    })
+  }, [user?.id])
+
+  const stats = [
+    {
+      label: "Sessions Completed",
+      value: userStats.totalSessions.toString(),
+      icon: Mic,
+      color: "text-blue-500",
+    },
+    {
+      label: "Avg. Voice Score",
+      value: userStats.averageScore > 0 ? `${userStats.averageScore}%` : "—",
+      icon: BarChart3,
+      color: "text-emerald-500",
+    },
+    {
+      label: "Confidence Index",
+      value: userStats.confidenceLevel > 0 ? `${userStats.confidenceLevel}%` : "—",
+      icon: Target,
+      color: "text-violet-500",
+    },
+    {
+      label: "Achievements",
+      value: userStats.totalSessions >= 5 ? "3 Unlocked" : userStats.totalSessions >= 1 ? "1 Unlocked" : "0 Unlocked",
+      icon: Trophy,
+      color: "text-amber-500",
+    },
+  ]
 
   const [isEditing, setIsEditing] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
