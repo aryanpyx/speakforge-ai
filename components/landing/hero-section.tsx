@@ -122,12 +122,12 @@ export function HeroSection() {
                   transition={{ delay: 0.8 }}
                   className="flex gap-3 justify-end"
                 >
-                  <div className="bg-primary/10 rounded-2xl rounded-tr-sm p-4 max-w-xs">
+                  <div className="bg-primary/15 border border-primary/20 rounded-2xl rounded-tr-sm p-4 max-w-xs">
                     <p className="text-sm text-foreground">
                       During my internship, I led a team of 5 to redesign our customer onboarding...
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-secondary/20 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center shrink-0">
                     <span className="text-sm font-semibold text-primary">JD</span>
                   </div>
                 </motion.div>
@@ -137,7 +137,7 @@ export function HeroSection() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 1 }}
-                  className="flex items-center gap-3 p-4 bg-muted/50 rounded-xl"
+                  className="flex items-center gap-3 p-4 bg-muted/40 border border-border/40 rounded-xl"
                 >
                   <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
                     <Mic className="w-5 h-5 text-primary" />
@@ -163,10 +163,10 @@ export function HeroSection() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 1.4 }}
-                  className="flex items-center gap-3 p-4 bg-card rounded-xl border border-border"
+                  className="flex items-center gap-3 p-4 bg-card rounded-xl border border-border/80"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center">
-                    <TrendingUp className="w-5 h-5 text-green-600" />
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/20 flex items-center justify-center">
+                    <TrendingUp className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                   </div>
                   <div>
                     <p className="text-sm font-medium text-foreground">Great progress!</p>
@@ -180,7 +180,7 @@ export function HeroSection() {
             <motion.div
               animate={{ y: [0, -10, 0] }}
               transition={{ repeat: Infinity, duration: 3 }}
-              className="absolute -top-6 -right-6 w-20 h-20 glass-card rounded-2xl flex items-center justify-center shadow-lg"
+              className="absolute -top-6 -right-6 w-20 h-20 glass-card rounded-2xl flex items-center justify-center shadow-lg border border-border/60"
             >
               <div className="text-center">
                 <div className="text-2xl font-bold text-primary">A+</div>
@@ -191,7 +191,7 @@ export function HeroSection() {
             <motion.div
               animate={{ y: [0, 10, 0] }}
               transition={{ repeat: Infinity, duration: 3, delay: 1 }}
-              className="absolute -bottom-4 -left-4 w-16 h-16 glass-card rounded-2xl flex items-center justify-center shadow-lg"
+              className="absolute -bottom-4 -left-4 w-16 h-16 glass-card rounded-2xl flex items-center justify-center shadow-lg border border-border/60"
             >
               <Brain className="w-8 h-8 text-primary" />
             </motion.div>

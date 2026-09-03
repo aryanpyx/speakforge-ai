@@ -16,6 +16,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { createClient } from "@/lib/supabase/client"
 import { useUser } from "@/components/providers/supabase-provider"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 export function DashboardHeader() {
   const [searchOpen, setSearchOpen] = useState(false)
@@ -78,6 +79,9 @@ export function DashboardHeader() {
           >
             <Search className="w-5 h-5" />
           </Button>
+
+          {/* Theme Toggle */}
+          <ThemeToggle />
 
           {/* Notifications */}
           <DropdownMenu>

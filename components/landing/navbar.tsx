@@ -5,6 +5,7 @@ import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
 import { Menu, X, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 const navLinks = [
   { href: "#features", label: "Features" },
@@ -47,7 +48,8 @@ export function Navbar() {
           </div>
 
           {/* Desktop CTA */}
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden md:flex items-center gap-3">
+            <ThemeToggle />
             <Link href="/login">
               <Button variant="ghost" className="text-foreground hover:text-primary">
                 Log in
@@ -91,7 +93,11 @@ export function Navbar() {
                     {link.label}
                   </Link>
                 ))}
-                <div className="flex flex-col gap-3 pt-4 border-t border-border/50">
+                <div className="flex items-center justify-between py-2 border-t border-border/50">
+                  <span className="text-sm font-medium text-foreground">Appearance</span>
+                  <ThemeToggle />
+                </div>
+                <div className="flex flex-col gap-3 pt-2">
                   <Link href="/login">
                     <Button variant="outline" className="w-full rounded-xl">
                       Log in

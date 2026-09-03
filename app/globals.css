@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   /* Light Blue SaaS Theme */
@@ -144,9 +144,15 @@
   }
   
   .glass {
-    background: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.85);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+  }
+  
+  :is(.dark, .dark *) .glass,
+  .dark .glass {
+    background: rgba(11, 15, 23, 0.85);
+    border-color: rgba(30, 41, 59, 0.7);
   }
   
   .glass-card {
@@ -154,6 +160,15 @@
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(224, 236, 255, 0.5);
+  }
+
+  :is(.dark, .dark *) .glass-card,
+  .dark .glass-card {
+    background: rgba(17, 24, 39, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(30, 41, 59, 0.8);
+    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
   }
   
   .blue-glow {
