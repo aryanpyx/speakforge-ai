@@ -238,6 +238,7 @@ export default function VoiceTrainingPage() {
         greeting: agentData.greeting,
         role: config.role,
         scenario: config.scenario,
+        difficulty: config.difficulty,
         isSimulated: !tokenData.isConfigured,
       })
     } catch (err) {

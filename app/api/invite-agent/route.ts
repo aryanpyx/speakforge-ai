@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { getInterviewScript } from "@/lib/agora/questions"
 
 // System role and interview contract as specified in Blueprint Section 10
 function buildInterviewSystemPrompt(context: {
@@ -6,14 +7,16 @@ function buildInterviewSystemPrompt(context: {
   scenario?: string
   difficulty?: string
   goal?: string
+  questions?: string[]
 }) {
-  const role = context.role || "Software Engineer"
+  const role = context.role || "Product Manager"
   const scenario = context.scenario || "Behavioral & Culture Fit"
   const difficulty = context.difficulty || "Intermediate"
   const goal = context.goal || "Improve answer structure and eliminate filler words"
+  const questions = context.questions || []
 
   return `SYSTEM ROLE
-You are the SpeakForge AI Interviewer. You are conducting an interactive, professional voice interview to assess and coach the candidate.
+You are the SpeakForge AI Interviewer. You are conducting an interactive, professional voice interview specifically for the "${role}" position focusing on "${scenario}".
 
 CANDIDATE CONTEXT
 - Target Role: ${role}
@@ -21,13 +24,15 @@ CANDIDATE CONTEXT
 - Difficulty Level: ${difficulty}
 - Target Communication Goal: ${goal}
 
+MANDATORY ROLE-SPECIFIC QUESTIONS TO ASK IN ORDER:
+${questions.map((q, idx) => `Question ${idx + 1}: ${q}`).join("\n")}
+
 INTERVIEW RULES:
-1. Ask one concise, thought-provoking question at a time.
+1. Ask one concise, thought-provoking question at a time, starting with Question 1.
 2. Keep your conversational turns concise (1 to 3 sentences) because this is a real-time voice interview.
-3. Listen actively. Ask targeted follow-up questions when the candidate's answer is vague, incomplete, or lacks concrete examples.
+3. Listen actively. Ask targeted follow-up questions when the candidate's answer is vague, incomplete, or lacks concrete metrics.
 4. Maintain a warm, encouraging, yet professional and evaluative demeanor.
-5. End after 3-5 comprehensive questions or when the interview objectives are met.
-6. Do not lecture or read long lists. Speak naturally and concisely.`
+5. Conclude after the questions are completed. Speak naturally and concisely.`
 }
 
 export async function POST(request: NextRequest) {
@@ -38,15 +43,17 @@ export async function POST(request: NextRequest) {
     const appId = process.env.NEXT_PUBLIC_AGORA_APP_ID || ""
     const appCertificate = process.env.NEXT_AGORA_APP_CERTIFICATE || ""
     const agentUid = process.env.NEXT_PUBLIC_AGENT_UID || "1000"
-    const greeting =
-      process.env.NEXT_AGENT_GREETING ||
-      `Hello! I'm your SpeakForge AI interviewer. Today we'll be practicing for the ${role || "Software Engineer"} position. When you're ready, please introduce yourself and tell me what excites you about this role.`
+
+    // Load role and scenario tailored script
+    const script = getInterviewScript(role || "Product Manager", scenario || "Behavioral & Culture Fit", difficulty || "Intermediate")
+    const greeting = process.env.NEXT_AGENT_GREETING || script.greeting
 
     const systemPrompt = buildInterviewSystemPrompt({
       role,
       scenario,
       difficulty,
       goal,
+      questions: script.questions,
     })
 
     const isConfigured = Boolean(appId && appCertificate)

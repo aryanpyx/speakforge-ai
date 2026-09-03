@@ -7,6 +7,7 @@ import type {
   IAgoraRTCRemoteUser,
 } from "agora-rtc-sdk-ng"
 import { AgentVoiceState, TranscriptTurn } from "./types"
+import { getInterviewScript, RoleQuestionScript } from "./questions"
 
 export interface AgoraSessionCallbacks {
   onStateChange: (state: AgentVoiceState) => void
@@ -35,6 +36,8 @@ export class AgoraVoiceSession {
   private currentQuestionNumber = 0
   private role = "Software Engineer"
   private scenario = "Behavioral & Culture Fit"
+  private difficulty = "Intermediate"
+  private script: RoleQuestionScript | null = null
 
   constructor(callbacks: AgoraSessionCallbacks) {
     this.callbacks = callbacks
@@ -48,19 +51,23 @@ export class AgoraVoiceSession {
     greeting,
     role = "Software Engineer",
     scenario = "Behavioral & Culture Fit",
+    difficulty = "Intermediate",
     isSimulated = false,
   }: {
     channel: string
     token: string
     uid: number
     appId: string
-    greeting: string
+    greeting?: string
     role?: string
     scenario?: string
+    difficulty?: string
     isSimulated?: boolean
   }) {
     this.role = role
     this.scenario = scenario
+    this.difficulty = difficulty
+    this.script = getInterviewScript(role, scenario, difficulty)
     this.currentQuestionNumber = 0
     this.candidateTurnText = ""
     this.callbacks.onStateChange("preparing")
@@ -127,8 +134,9 @@ export class AgoraVoiceSession {
       // Start recognition listening
       this.startRecognition()
 
-      // Initial AI greeting
-      this.speakAgentTurn(greeting)
+      // Initial AI greeting (uses role-tailored script)
+      const finalGreeting = greeting || this.script?.greeting || "Hello! Let's begin your interview session."
+      this.speakAgentTurn(finalGreeting)
     } catch (err: any) {
       console.error("[Agora Start Session Error]:", err)
       this.callbacks.onError(err.message || "Failed to initialize audio stream")
@@ -339,34 +347,44 @@ export class AgoraVoiceSession {
   }
 
   private generateAdaptiveFollowUp(candidateAnswer: string) {
-    this.currentQuestionNumber++
-    const lower = candidateAnswer.toLowerCase()
-
-    let question = ""
-
-    if (this.currentQuestionNumber === 1) {
-      if (lower.includes("software") || lower.includes("code") || lower.includes("developer") || lower.includes("engineer")) {
-        question = "Thanks for that background. Can you describe the most complex technical challenge you faced recently, and how you broke it down?"
-      } else if (lower.includes("product") || lower.includes("user") || lower.includes("customer")) {
-        question = "That's great. Tell me about a time you had to prioritize competing stakeholder requests when building a product roadmap."
-      } else {
-        question = "Thank you for the overview. Could you walk me through a significant project you led, focusing on the specific actions you took?"
-      }
-    } else if (this.currentQuestionNumber === 2) {
-      if (lower.includes("trade-off") || lower.includes("decision") || lower.includes("scale") || lower.includes("bug")) {
-        question = "Interesting. What were the key architectural trade-offs in that approach, and how did you measure whether the solution succeeded?"
-      } else if (lower.includes("team") || lower.includes("colleague") || lower.includes("manager")) {
-        question = "How did you handle differing opinions within the team during that phase, and how did you reach consensus?"
-      } else {
-        question = "Looking back, if you had to do that project over again today, what is the single biggest architectural or strategy change you would make?"
-      }
-    } else if (this.currentQuestionNumber === 3) {
-      question = "That's very clear. Now, tell me about a time when a project or feature didn't go as planned. What went wrong and what did you learn?"
-    } else {
-      question = "Excellent answers throughout our session. To wrap up, what communication or leadership habit are you currently working on improving?"
+    if (!this.script) {
+      this.script = getInterviewScript(this.role, this.scenario, this.difficulty)
     }
 
-    this.speakAgentTurn(question)
+    const words = candidateAnswer.trim().split(/\s+/).filter(Boolean)
+    const lower = candidateAnswer.toLowerCase()
+    const wordCount = words.length
+
+    // If answer is detailed but lacks numbers/outcomes on question 1
+    const lacksMetrics =
+      wordCount > 25 &&
+      !lower.match(/\d+|percent|%|dollar|\$|ms|second|hour|increase|decrease|reduced|saved|boosted|kpi|metric/)
+
+    if (this.currentQuestionNumber === 1 && lacksMetrics && Math.random() > 0.4) {
+      this.currentQuestionNumber++
+      this.speakAgentTurn(this.script.probingFollowUps.lackMetrics)
+      return
+    }
+
+    const questionIndex = this.currentQuestionNumber
+    this.currentQuestionNumber++
+
+    if (questionIndex < this.script.questions.length) {
+      const q = this.script.questions[questionIndex]
+      const transition =
+        questionIndex === 0
+          ? "Thank you for that introduction. Let's move into our first question: "
+          : questionIndex === 1
+          ? "That gives me clear context. Building directly on that: "
+          : questionIndex === 2
+          ? "I appreciate those concrete details. Next question: "
+          : "Understood. Moving forward: "
+      this.speakAgentTurn(`${transition}${q}`)
+    } else {
+      this.speakAgentTurn(
+        `Thank you for answering all the questions in our ${this.role} ${this.scenario} interview session today! You communicated with solid structure and clarity. When you're ready, please click 'End & Analyze Call' to view your complete feedback scorecard.`
+      )
+    }
   }
 
   private async setupAudioAnalyser() {
