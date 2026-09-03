@@ -1,10 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
 import {
   User, Mail, Phone, MapPin, Calendar, Edit3, Camera,
-  Trophy, Mic, BarChart3, Target, Save, X
+  Trophy, Mic, BarChart3, Target, Save, X, Loader2
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,6 +13,8 @@ import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Textarea } from "@/components/ui/textarea"
+import { createClient } from "@/lib/supabase/client"
+import { useUser } from "@/components/providers/supabase-provider"
 
 const stats = [
   { label: "Sessions Completed", value: "142", icon: Mic, color: "text-blue-500" },
@@ -28,26 +30,104 @@ const badges = [
   { label: "10-Day Streak", variant: "secondary" as const },
 ]
 
-export default function ProfilePage() {
-  const [isEditing, setIsEditing] = useState(false)
-  const [form, setForm] = useState({
-    name: "John Doe",
-    email: "john@example.com",
-    phone: "+1 (555) 123-4567",
-    location: "San Francisco, CA",
-    joined: "January 2024",
-    bio: "Passionate about improving communication skills. Working on public speaking and professional presentation techniques.",
-  })
-  const [draft, setDraft] = useState(form)
+type ProfileForm = {
+  name: string
+  email: string
+  phone: string
+  location: string
+  bio: string
+}
 
-  const handleSave = () => {
-    setForm(draft)
-    setIsEditing(false)
+export default function ProfilePage() {
+  const supabase = createClient()
+  const { user } = useUser()
+
+  const [isEditing, setIsEditing] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  const [form, setForm] = useState<ProfileForm>({
+    name: "",
+    email: "",
+    phone: "",
+    location: "",
+    bio: "",
+  })
+  const [draft, setDraft] = useState<ProfileForm>(form)
+
+  // Load profile from Supabase on mount
+  useEffect(() => {
+    if (!user) return
+
+    const load = async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .single()
+
+      if (data) {
+        const loaded: ProfileForm = {
+          name: data.full_name ?? "",
+          email: data.email ?? user.email ?? "",
+          phone: data.phone ?? "",
+          location: data.location ?? "",
+          bio: data.bio ?? "",
+        }
+        setForm(loaded)
+        setDraft(loaded)
+      }
+      setIsLoading(false)
+    }
+
+    load()
+  }, [user]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleSave = async () => {
+    if (!user) return
+    setIsSaving(true)
+    setSaveError(null)
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: draft.name,
+        phone: draft.phone,
+        location: draft.location,
+        bio: draft.bio,
+      })
+      .eq("id", user.id)
+
+    if (error) {
+      setSaveError(error.message)
+    } else {
+      setForm(draft)
+      setIsEditing(false)
+    }
+    setIsSaving(false)
   }
 
   const handleCancel = () => {
     setDraft(form)
     setIsEditing(false)
+    setSaveError(null)
+  }
+
+  const initials = form.name
+    ? form.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
+    : (user?.email?.[0]?.toUpperCase() ?? "U")
+
+  const joinedDate = user?.created_at
+    ? new Date(user.created_at).toLocaleDateString("en-US", { month: "long", year: "numeric" })
+    : "—"
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    )
   }
 
   return (
@@ -69,7 +149,7 @@ export default function ProfilePage() {
           <div className="relative">
             <Avatar className="h-24 w-24 rounded-2xl">
               <AvatarFallback className="rounded-2xl gradient-primary text-primary-foreground text-2xl font-bold">
-                {form.name.split(" ").map(n => n[0]).join("")}
+                {initials}
               </AvatarFallback>
             </Avatar>
             <button className="absolute -bottom-2 -right-2 w-8 h-8 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-lg hover:opacity-90 transition-opacity">
@@ -79,7 +159,7 @@ export default function ProfilePage() {
 
           {/* Info */}
           <div className="flex-1 min-w-0">
-            <h2 className="text-xl font-semibold text-foreground">{form.name}</h2>
+            <h2 className="text-xl font-semibold text-foreground">{form.name || "—"}</h2>
             <p className="text-muted-foreground text-sm mt-1">{form.email}</p>
             <div className="flex flex-wrap gap-2 mt-3">
               {badges.map((b) => (
@@ -98,16 +178,20 @@ export default function ProfilePage() {
             </Button>
           ) : (
             <div className="flex gap-2 shrink-0">
-              <Button onClick={handleSave} size="sm">
-                <Save className="w-4 h-4 mr-2" />
+              <Button onClick={handleSave} size="sm" disabled={isSaving}>
+                {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                 Save
               </Button>
-              <Button onClick={handleCancel} size="sm" variant="ghost">
+              <Button onClick={handleCancel} size="sm" variant="ghost" disabled={isSaving}>
                 <X className="w-4 h-4" />
               </Button>
             </div>
           )}
         </div>
+
+        {saveError && (
+          <p className="mt-4 text-sm text-destructive">{saveError}</p>
+        )}
       </motion.div>
 
       {/* Stats Row */}
@@ -149,7 +233,7 @@ export default function ProfilePage() {
             {isEditing ? (
               <Input value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
             ) : (
-              <p className="text-foreground font-medium">{form.name}</p>
+              <p className="text-foreground font-medium">{form.name || "—"}</p>
             )}
           </div>
 
@@ -158,11 +242,7 @@ export default function ProfilePage() {
             <Label className="flex items-center gap-2 text-muted-foreground text-xs uppercase tracking-wider">
               <Mail className="w-3.5 h-3.5" /> Email Address
             </Label>
-            {isEditing ? (
-              <Input type="email" value={draft.email} onChange={e => setDraft({ ...draft, email: e.target.value })} />
-            ) : (
-              <p className="text-foreground font-medium">{form.email}</p>
-            )}
+            <p className="text-foreground font-medium">{form.email || "—"}</p>
           </div>
 
           {/* Phone */}
@@ -173,7 +253,7 @@ export default function ProfilePage() {
             {isEditing ? (
               <Input type="tel" value={draft.phone} onChange={e => setDraft({ ...draft, phone: e.target.value })} />
             ) : (
-              <p className="text-foreground font-medium">{form.phone}</p>
+              <p className="text-foreground font-medium">{form.phone || "—"}</p>
             )}
           </div>
 
@@ -185,7 +265,7 @@ export default function ProfilePage() {
             {isEditing ? (
               <Input value={draft.location} onChange={e => setDraft({ ...draft, location: e.target.value })} />
             ) : (
-              <p className="text-foreground font-medium">{form.location}</p>
+              <p className="text-foreground font-medium">{form.location || "—"}</p>
             )}
           </div>
 
@@ -194,7 +274,7 @@ export default function ProfilePage() {
             <Label className="flex items-center gap-2 text-muted-foreground text-xs uppercase tracking-wider">
               <Calendar className="w-3.5 h-3.5" /> Member Since
             </Label>
-            <p className="text-foreground font-medium">{form.joined}</p>
+            <p className="text-foreground font-medium">{joinedDate}</p>
           </div>
         </div>
 
@@ -207,9 +287,10 @@ export default function ProfilePage() {
               onChange={e => setDraft({ ...draft, bio: e.target.value })}
               rows={3}
               className="resize-none"
+              placeholder="Tell us about yourself..."
             />
           ) : (
-            <p className="text-foreground">{form.bio}</p>
+            <p className="text-foreground">{form.bio || "—"}</p>
           )}
         </div>
       </motion.div>

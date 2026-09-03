@@ -19,6 +19,7 @@ import {
   Trophy,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { createClient } from "@/lib/supabase/client"
 
 const mainNavItems = [
   {
@@ -74,8 +75,15 @@ const bottomNavItems = [
 export function DashboardSidebar() {
   const pathname = usePathname()
   const router = useRouter()
+  const supabase = createClient()
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isMobileOpen, setIsMobileOpen] = useState(false)
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut()
+    router.push("/login")
+    router.refresh()
+  }
 
   return (
     <>
@@ -177,7 +185,7 @@ export function DashboardSidebar() {
               )
             })}
             <button
-              onClick={() => router.push("/login")}
+              onClick={handleSignOut}
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl w-full text-sidebar-foreground hover:bg-destructive/10 hover:text-destructive transition-all"
             >
               <LogOut className="w-5 h-5 shrink-0" />

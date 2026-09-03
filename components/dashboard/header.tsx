@@ -14,10 +14,29 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { createClient } from "@/lib/supabase/client"
+import { useUser } from "@/components/providers/supabase-provider"
 
 export function DashboardHeader() {
   const [searchOpen, setSearchOpen] = useState(false)
   const router = useRouter()
+  const supabase = createClient()
+  const { user } = useUser()
+
+  const displayName = user?.user_metadata?.full_name ?? user?.email?.split("@")[0] ?? "User"
+  const displayEmail = user?.email ?? ""
+  const initials = displayName
+    .split(" ")
+    .map((n: string) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2)
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut()
+    router.push("/login")
+    router.refresh()
+  }
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-background/80 backdrop-blur-md border-b border-border">
@@ -107,7 +126,7 @@ export function DashboardHeader() {
               <Button variant="ghost" className="relative h-9 w-9 rounded-xl">
                 <Avatar className="h-9 w-9 rounded-xl">
                   <AvatarFallback className="rounded-xl gradient-primary text-primary-foreground">
-                    JD
+                    {initials || "U"}
                   </AvatarFallback>
                 </Avatar>
               </Button>
@@ -115,8 +134,8 @@ export function DashboardHeader() {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>
                 <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium">John Doe</p>
-                  <p className="text-xs text-muted-foreground">john@example.com</p>
+                  <p className="text-sm font-medium">{displayName}</p>
+                  <p className="text-xs text-muted-foreground">{displayEmail}</p>
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
@@ -135,7 +154,7 @@ export function DashboardHeader() {
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onClick={() => router.push("/login")}
+                onClick={handleSignOut}
                 className="text-destructive flex items-center gap-2 cursor-pointer focus:text-destructive"
               >
                 <LogOut className="w-4 h-4" /> Log out

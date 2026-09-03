@@ -1,11 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
 import {
   Bell, Shield, Palette, Mic, Globe, Moon, Sun, Monitor,
-  Volume2, Eye, EyeOff, Smartphone, Mail, MessageSquare,
-  ChevronRight, Check
+  Volume2, ChevronRight, Check, Loader2
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -19,8 +18,33 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { createClient } from "@/lib/supabase/client"
+import { useUser } from "@/components/providers/supabase-provider"
 
 type Theme = "light" | "dark" | "system"
+
+interface Notifications {
+  email: boolean
+  push: boolean
+  sms: boolean
+  weeklyReport: boolean
+  sessionReminders: boolean
+  achievements: boolean
+}
+
+interface Privacy {
+  showProfile: boolean
+  shareAnalytics: boolean
+  dataCollection: boolean
+}
+
+interface AudioSettings {
+  inputVolume: number[]
+  outputVolume: number[]
+  noiseCancellation: boolean
+  autoGain: boolean
+  language: string
+}
 
 const themeOptions: { value: Theme; label: string; icon: React.ElementType }[] = [
   { value: "light", label: "Light", icon: Sun },
@@ -28,31 +52,81 @@ const themeOptions: { value: Theme; label: string; icon: React.ElementType }[] =
   { value: "system", label: "System", icon: Monitor },
 ]
 
+const defaultNotifications: Notifications = {
+  email: true, push: true, sms: false,
+  weeklyReport: true, sessionReminders: true, achievements: true,
+}
+const defaultPrivacy: Privacy = {
+  showProfile: true, shareAnalytics: false, dataCollection: true,
+}
+const defaultAudio: AudioSettings = {
+  inputVolume: [80], outputVolume: [75],
+  noiseCancellation: true, autoGain: true, language: "en-US",
+}
+
 export default function SettingsPage() {
-  const [theme, setTheme] = useState<Theme>("dark")
-  const [notifications, setNotifications] = useState({
-    email: true,
-    push: true,
-    sms: false,
-    weeklyReport: true,
-    sessionReminders: true,
-    achievements: true,
-  })
-  const [privacy, setPrivacy] = useState({
-    showProfile: true,
-    shareAnalytics: false,
-    dataCollection: true,
-  })
-  const [audio, setAudio] = useState({
-    inputVolume: [80],
-    outputVolume: [75],
-    noiseCancellation: true,
-    autoGain: true,
-    language: "en-US",
-  })
+  const supabase = createClient()
+  const { user } = useUser()
+
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
-  const handleSave = () => {
+  const [theme, setTheme] = useState<Theme>("dark")
+  const [notifications, setNotifications] = useState<Notifications>(defaultNotifications)
+  const [privacy, setPrivacy] = useState<Privacy>(defaultPrivacy)
+  const [audio, setAudio] = useState<AudioSettings>(defaultAudio)
+
+  // Load settings from Supabase
+  useEffect(() => {
+    if (!user) return
+
+    const load = async () => {
+      const { data } = await supabase
+        .from("user_settings")
+        .select("*")
+        .eq("id", user.id)
+        .single()
+
+      if (data) {
+        setTheme((data.theme as Theme) ?? "dark")
+        setNotifications((data.notifications as Notifications) ?? defaultNotifications)
+        setPrivacy((data.privacy as Privacy) ?? defaultPrivacy)
+        const a = data.audio as any
+        setAudio({
+          inputVolume: [a?.inputVolume ?? 80],
+          outputVolume: [a?.outputVolume ?? 75],
+          noiseCancellation: a?.noiseCancellation ?? true,
+          autoGain: a?.autoGain ?? true,
+          language: a?.language ?? "en-US",
+        })
+      }
+      setIsLoading(false)
+    }
+
+    load()
+  }, [user]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleSave = async () => {
+    if (!user) return
+    setIsSaving(true)
+
+    await supabase.from("user_settings").upsert({
+      id: user.id,
+      theme,
+      notifications,
+      privacy,
+      audio: {
+        inputVolume: audio.inputVolume[0],
+        outputVolume: audio.outputVolume[0],
+        noiseCancellation: audio.noiseCancellation,
+        autoGain: audio.autoGain,
+        language: audio.language,
+      },
+      updated_at: new Date().toISOString(),
+    })
+
+    setIsSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
@@ -97,6 +171,14 @@ export default function SettingsPage() {
     </div>
   )
 
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
   return (
     <div className="max-w-3xl mx-auto space-y-8">
       {/* Header */}
@@ -105,8 +187,10 @@ export default function SettingsPage() {
           <h1 className="text-2xl font-bold text-foreground">Settings</h1>
           <p className="text-muted-foreground mt-1">Customize your SpeakForge experience</p>
         </div>
-        <Button onClick={handleSave} className="shrink-0">
-          {saved ? (
+        <Button onClick={handleSave} className="shrink-0" disabled={isSaving}>
+          {isSaving ? (
+            <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Saving...</>
+          ) : saved ? (
             <><Check className="w-4 h-4 mr-2" />Saved!</>
           ) : (
             "Save Changes"
@@ -141,43 +225,19 @@ export default function SettingsPage() {
 
       {/* Notifications */}
       <Section title="Notifications" description="Control what alerts and updates you receive" icon={Bell}>
-        <ToggleRow
-          label="Email Notifications"
-          description="Receive updates and reports via email"
-          checked={notifications.email}
-          onChange={v => setNotifications(p => ({ ...p, email: v }))}
-        />
-        <ToggleRow
-          label="Push Notifications"
-          description="Browser and mobile push alerts"
-          checked={notifications.push}
-          onChange={v => setNotifications(p => ({ ...p, push: v }))}
-        />
-        <ToggleRow
-          label="SMS Alerts"
-          description="Get important alerts via text message"
-          checked={notifications.sms}
-          onChange={v => setNotifications(p => ({ ...p, sms: v }))}
-        />
+        <ToggleRow label="Email Notifications" description="Receive updates and reports via email"
+          checked={notifications.email} onChange={v => setNotifications(p => ({ ...p, email: v }))} />
+        <ToggleRow label="Push Notifications" description="Browser and mobile push alerts"
+          checked={notifications.push} onChange={v => setNotifications(p => ({ ...p, push: v }))} />
+        <ToggleRow label="SMS Alerts" description="Get important alerts via text message"
+          checked={notifications.sms} onChange={v => setNotifications(p => ({ ...p, sms: v }))} />
         <Separator />
-        <ToggleRow
-          label="Weekly Progress Report"
-          description="Summary of your week's achievements"
-          checked={notifications.weeklyReport}
-          onChange={v => setNotifications(p => ({ ...p, weeklyReport: v }))}
-        />
-        <ToggleRow
-          label="Session Reminders"
-          description="Reminders for your scheduled practice sessions"
-          checked={notifications.sessionReminders}
-          onChange={v => setNotifications(p => ({ ...p, sessionReminders: v }))}
-        />
-        <ToggleRow
-          label="Achievement Unlocks"
-          description="Celebrate when you hit a milestone"
-          checked={notifications.achievements}
-          onChange={v => setNotifications(p => ({ ...p, achievements: v }))}
-        />
+        <ToggleRow label="Weekly Progress Report" description="Summary of your week's achievements"
+          checked={notifications.weeklyReport} onChange={v => setNotifications(p => ({ ...p, weeklyReport: v }))} />
+        <ToggleRow label="Session Reminders" description="Reminders for your scheduled practice sessions"
+          checked={notifications.sessionReminders} onChange={v => setNotifications(p => ({ ...p, sessionReminders: v }))} />
+        <ToggleRow label="Achievement Unlocks" description="Celebrate when you hit a milestone"
+          checked={notifications.achievements} onChange={v => setNotifications(p => ({ ...p, achievements: v }))} />
       </Section>
 
       {/* Audio Settings */}
@@ -186,13 +246,8 @@ export default function SettingsPage() {
           <Label className="text-sm text-muted-foreground">Input Volume</Label>
           <div className="flex items-center gap-4">
             <Volume2 className="w-4 h-4 text-muted-foreground shrink-0" />
-            <Slider
-              value={audio.inputVolume}
-              onValueChange={v => setAudio(p => ({ ...p, inputVolume: v }))}
-              max={100}
-              step={1}
-              className="flex-1"
-            />
+            <Slider value={audio.inputVolume}
+              onValueChange={v => setAudio(p => ({ ...p, inputVolume: v }))} max={100} step={1} className="flex-1" />
             <span className="text-sm font-medium w-8 text-right">{audio.inputVolume[0]}%</span>
           </div>
         </div>
@@ -200,39 +255,21 @@ export default function SettingsPage() {
           <Label className="text-sm text-muted-foreground">Output Volume</Label>
           <div className="flex items-center gap-4">
             <Volume2 className="w-4 h-4 text-muted-foreground shrink-0" />
-            <Slider
-              value={audio.outputVolume}
-              onValueChange={v => setAudio(p => ({ ...p, outputVolume: v }))}
-              max={100}
-              step={1}
-              className="flex-1"
-            />
+            <Slider value={audio.outputVolume}
+              onValueChange={v => setAudio(p => ({ ...p, outputVolume: v }))} max={100} step={1} className="flex-1" />
             <span className="text-sm font-medium w-8 text-right">{audio.outputVolume[0]}%</span>
           </div>
         </div>
-        <ToggleRow
-          label="Noise Cancellation"
-          description="Filter out background noise during sessions"
-          checked={audio.noiseCancellation}
-          onChange={v => setAudio(p => ({ ...p, noiseCancellation: v }))}
-        />
-        <ToggleRow
-          label="Auto Gain Control"
-          description="Automatically adjust microphone sensitivity"
-          checked={audio.autoGain}
-          onChange={v => setAudio(p => ({ ...p, autoGain: v }))}
-        />
+        <ToggleRow label="Noise Cancellation" description="Filter out background noise during sessions"
+          checked={audio.noiseCancellation} onChange={v => setAudio(p => ({ ...p, noiseCancellation: v }))} />
+        <ToggleRow label="Auto Gain Control" description="Automatically adjust microphone sensitivity"
+          checked={audio.autoGain} onChange={v => setAudio(p => ({ ...p, autoGain: v }))} />
         <div className="space-y-2">
           <Label className="text-sm text-muted-foreground flex items-center gap-2">
             <Globe className="w-4 h-4" /> Speech Language
           </Label>
-          <Select
-            value={audio.language}
-            onValueChange={v => setAudio(p => ({ ...p, language: v }))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
+          <Select value={audio.language} onValueChange={v => setAudio(p => ({ ...p, language: v }))}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="en-US">English (US)</SelectItem>
               <SelectItem value="en-GB">English (UK)</SelectItem>
@@ -248,24 +285,12 @@ export default function SettingsPage() {
 
       {/* Privacy */}
       <Section title="Privacy & Data" description="Manage your privacy and data sharing preferences" icon={Shield}>
-        <ToggleRow
-          label="Public Profile"
-          description="Allow others to view your profile and achievements"
-          checked={privacy.showProfile}
-          onChange={v => setPrivacy(p => ({ ...p, showProfile: v }))}
-        />
-        <ToggleRow
-          label="Share Analytics"
-          description="Help us improve SpeakForge by sharing anonymized usage data"
-          checked={privacy.shareAnalytics}
-          onChange={v => setPrivacy(p => ({ ...p, shareAnalytics: v }))}
-        />
-        <ToggleRow
-          label="Data Collection"
-          description="Allow session recordings for AI model improvement"
-          checked={privacy.dataCollection}
-          onChange={v => setPrivacy(p => ({ ...p, dataCollection: v }))}
-        />
+        <ToggleRow label="Public Profile" description="Allow others to view your profile and achievements"
+          checked={privacy.showProfile} onChange={v => setPrivacy(p => ({ ...p, showProfile: v }))} />
+        <ToggleRow label="Share Analytics" description="Help us improve SpeakForge by sharing anonymized usage data"
+          checked={privacy.shareAnalytics} onChange={v => setPrivacy(p => ({ ...p, shareAnalytics: v }))} />
+        <ToggleRow label="Data Collection" description="Allow session recordings for AI model improvement"
+          checked={privacy.dataCollection} onChange={v => setPrivacy(p => ({ ...p, dataCollection: v }))} />
         <Separator />
         <button className="flex items-center justify-between w-full text-left group">
           <div>
