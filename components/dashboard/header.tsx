@@ -1,7 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import { Bell, Search, Menu } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { Bell, Search, Menu, User, Settings, CreditCard, LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -15,6 +17,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 
 export function DashboardHeader() {
   const [searchOpen, setSearchOpen] = useState(false)
+  const router = useRouter()
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-background/80 backdrop-blur-md border-b border-border">
@@ -117,11 +120,26 @@ export function DashboardHeader() {
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Profile</DropdownMenuItem>
-              <DropdownMenuItem>Settings</DropdownMenuItem>
-              <DropdownMenuItem>Billing</DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/profile" className="flex items-center gap-2 cursor-pointer">
+                  <User className="w-4 h-4" /> Profile
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/settings" className="flex items-center gap-2 cursor-pointer">
+                  <Settings className="w-4 h-4" /> Settings
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem className="flex items-center gap-2 cursor-pointer">
+                <CreditCard className="w-4 h-4" /> Billing
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-destructive">Log out</DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => router.push("/login")}
+                className="text-destructive flex items-center gap-2 cursor-pointer focus:text-destructive"
+              >
+                <LogOut className="w-4 h-4" /> Log out
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
 import {
   Sparkles,
@@ -73,6 +73,7 @@ const bottomNavItems = [
 
 export function DashboardSidebar() {
   const pathname = usePathname()
+  const router = useRouter()
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isMobileOpen, setIsMobileOpen] = useState(false)
 
@@ -176,6 +177,7 @@ export function DashboardSidebar() {
               )
             })}
             <button
+              onClick={() => router.push("/login")}
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl w-full text-sidebar-foreground hover:bg-destructive/10 hover:text-destructive transition-all"
             >
               <LogOut className="w-5 h-5 shrink-0" />
