@@ -27,6 +27,8 @@ import {
   ShieldCheck,
   RefreshCw,
   Sliders,
+  SendHorizontal,
+  Info,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -80,7 +82,6 @@ const scenarios = [
 ]
 
 export default function VoiceTrainingPage() {
-  // Mode selection
   const [activeTab, setActiveTab] = useState<"interview" | "vocal">("interview")
 
   // Interview Configuration
@@ -97,19 +98,22 @@ export default function VoiceTrainingPage() {
   const [volumeLevel, setVolumeLevel] = useState(0)
   const [sessionDuration, setSessionDuration] = useState(0)
   const [channelName, setChannelName] = useState("")
+  const [interimSpeech, setInterimSpeech] = useState("")
 
   // Live Transcripts & Metrics
   const [turns, setTurns] = useState<TranscriptTurn[]>([])
   const [liveMetrics, setLiveMetrics] = useState<CommunicationMetrics>({
-    speakingRateWpm: 138,
+    speakingRateWpm: 0,
     fillerWordCount: 0,
     fillerWordRate: 0,
-    clarityScore: 88,
-    confidenceScore: 85,
+    clarityScore: 75,
+    confidenceScore: 70,
     pauseQuality: "optimal",
     totalDurationSeconds: 0,
+    candidateSpeakingSeconds: 0,
     totalWords: 0,
     detectedFillers: [],
+    hasEnoughData: false,
   })
 
   // Feedback Report
@@ -178,6 +182,7 @@ export default function VoiceTrainingPage() {
     setFeedbackReport(null)
     setTurns([])
     setSessionDuration(0)
+    setInterimSpeech("")
     setVoiceState("preparing")
 
     try {
@@ -210,6 +215,10 @@ export default function VoiceTrainingPage() {
         onVolumeChange: (userVol) => setVolumeLevel(userVol),
         onTranscriptTurn: (turn) => {
           setTurns((prev) => [...prev, turn])
+          setInterimSpeech("")
+        },
+        onInterimSpeech: (text) => {
+          setInterimSpeech(text)
         },
         onError: (err) => {
           console.error("[Agora Session Error]:", err)
@@ -224,11 +233,21 @@ export default function VoiceTrainingPage() {
         uid: tokenData.uid,
         appId: tokenData.appId,
         greeting: agentData.greeting,
+        role: config.role,
+        scenario: config.scenario,
         isSimulated: !tokenData.isConfigured,
       })
     } catch (err) {
       console.error("Failed to start session:", err)
       setVoiceState("error")
+    }
+  }
+
+  // Done Speaking / Manual Turn Commit
+  const handleDoneSpeaking = () => {
+    if (sessionRef.current) {
+      sessionRef.current.commitCandidateTurn()
+      setInterimSpeech("")
     }
   }
 
@@ -302,7 +321,7 @@ export default function VoiceTrainingPage() {
             </Badge>
           </div>
           <p className="text-muted-foreground mt-1 text-sm sm:text-base">
-            Real-time voice AI interview coach — evaluate cadence, answer structure, and delivery live.
+            Real-time conversational voice interview coach — evaluates cadence, structure, and communication mechanics.
           </p>
         </div>
 
@@ -421,10 +440,23 @@ export default function VoiceTrainingPage() {
             </div>
 
             <CardContent className="p-6 sm:p-8 space-y-6">
+              {/* Evidence Notice if insufficient data */}
+              {!feedbackReport.hasEnoughData && (
+                <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-sm flex items-start gap-3">
+                  <Info className="w-5 h-5 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold">Short Speech Sample Detected</p>
+                    <p className="text-xs mt-0.5 opacity-90">
+                      You spoke {feedbackReport.evidence.candidateWords} words in this session. To calculate your true speaking cadence (WPM) and complete rubric metrics, provide a 30–60 second answer with concrete examples.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* 4 Rubric Pillars (Blueprint Section 13) */}
               <div>
                 <h3 className="text-sm font-semibold text-foreground mb-4 uppercase tracking-wider">
-                  Transparent Rubric Breakdown
+                  Rubric Breakdown
                 </h3>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="p-4 rounded-xl border border-border bg-muted/20 space-y-2">
@@ -476,7 +508,7 @@ export default function VoiceTrainingPage() {
                 <div className="space-y-3">
                   <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                    Key Observed Strengths
+                    Observed Strengths
                   </h4>
                   <ul className="space-y-2.5">
                     {feedbackReport.strengths.map((str, idx) => (
@@ -594,7 +626,7 @@ export default function VoiceTrainingPage() {
                       />
                       {voiceState === "speaking" && "AI Interviewer is speaking..."}
                       {voiceState === "listening" && "Listening to you... Speak clearly"}
-                      {voiceState === "thinking" && "AI is analyzing response..."}
+                      {voiceState === "thinking" && "AI is analyzing response & structuring follow-up..."}
                       {voiceState === "connecting" && "Joining Agora RTC Channel..."}
                       {voiceState === "preparing" && "Preparing Voice Agent..."}
                       {voiceState === "idle" && "Agora Voice Agent Ready"}
@@ -643,7 +675,7 @@ export default function VoiceTrainingPage() {
                       {isSessionActive ? (
                         <>
                           <MicOff className="w-10 h-10 mb-1" />
-                          <span className="text-xs font-semibold uppercase">End Session</span>
+                          <span className="text-xs font-semibold uppercase">End Call</span>
                         </>
                       ) : (
                         <>
@@ -662,13 +694,46 @@ export default function VoiceTrainingPage() {
                     <p className="text-sm text-muted-foreground">
                       {isSessionActive
                         ? `Role: ${config.role} • Level: ${config.difficulty}`
-                        : "Click start to initiate real-time conversational voice interview"}
+                        : "Click start to begin conversational voice interview with AI Coach"}
                     </p>
                   </div>
 
+                  {/* Live Interim Speech Bubble (Shows what user is currently speaking) */}
+                  {isSessionActive && interimSpeech && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="w-full max-w-lg mb-6 p-4 rounded-2xl bg-primary/5 border border-primary/20 text-left space-y-1"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                          Speaking Now
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">Live recognition</span>
+                      </div>
+                      <p className="text-sm font-medium text-foreground italic">
+                        &ldquo;{interimSpeech}&rdquo;
+                      </p>
+                    </motion.div>
+                  )}
+
                   {/* In-Call Controls */}
                   {isSessionActive && (
-                    <div className="flex items-center gap-3 pt-2">
+                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                      {/* Done Speaking Button (Lets user submit turn immediately without waiting) */}
+                      {voiceState === "listening" && (
+                        <Button
+                          variant="default"
+                          size="lg"
+                          onClick={handleDoneSpeaking}
+                          className="rounded-xl gap-2 gradient-primary text-primary-foreground shadow-md"
+                        >
+                          <SendHorizontal className="w-4 h-4" />
+                          Done Speaking
+                        </Button>
+                      )}
+
                       <Button
                         variant={isMuted ? "destructive" : "outline"}
                         size="lg"
@@ -689,10 +754,10 @@ export default function VoiceTrainingPage() {
                       </Button>
 
                       <Button
-                        variant="default"
+                        variant="outline"
                         size="lg"
                         onClick={handleStopSession}
-                        className="rounded-xl gap-2 gradient-primary text-primary-foreground"
+                        className="rounded-xl gap-2 border-destructive/40 text-destructive hover:bg-destructive/10"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         Finish & Analyze
@@ -707,12 +772,24 @@ export default function VoiceTrainingPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <Card className="border-border">
                 <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Live Cadence</p>
+                  <p className="text-xs text-muted-foreground">Cadence</p>
                   <p className="text-2xl font-bold text-foreground mt-1">
-                    {liveMetrics.speakingRateWpm}{" "}
-                    <span className="text-xs font-normal text-muted-foreground">WPM</span>
+                    {liveMetrics.hasEnoughData ? (
+                      <>
+                        {liveMetrics.speakingRateWpm}{" "}
+                        <span className="text-xs font-normal text-muted-foreground">WPM</span>
+                      </>
+                    ) : (
+                      <span className="text-sm font-medium text-muted-foreground">Calibrating...</span>
+                    )}
                   </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Target: 130-150</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    {liveMetrics.hasEnoughData
+                      ? liveMetrics.speakingRateWpm >= 125 && liveMetrics.speakingRateWpm <= 155
+                        ? "Optimal range"
+                        : "Target: 130-150"
+                      : "Speak 12+ words"}
+                  </p>
                 </CardContent>
               </Card>
 
@@ -735,7 +812,7 @@ export default function VoiceTrainingPage() {
                     {liveMetrics.clarityScore}%
                   </p>
                   <p className="text-[11px] text-emerald-600 font-medium mt-0.5">
-                    {liveMetrics.clarityScore >= 80 ? "Optimal clarity" : "Needs articulation"}
+                    {liveMetrics.clarityScore >= 80 ? "High clarity" : "Moderate clarity"}
                   </p>
                 </CardContent>
               </Card>
@@ -855,7 +932,7 @@ export default function VoiceTrainingPage() {
                     <Radio className="w-8 h-8 mb-2 opacity-40 animate-pulse" />
                     <p className="text-xs font-medium">No dialogue yet</p>
                     <p className="text-[11px] text-muted-foreground/80 mt-1">
-                      Start the interview to see real-time questions and your transcribed responses.
+                      Start the call to see real-time questions and your transcribed responses.
                     </p>
                   </div>
                 ) : (
@@ -889,7 +966,7 @@ export default function VoiceTrainingPage() {
         </div>
       )}
 
-      {/* Vocal Delivery Practice Exercises (Always accessible below) */}
+      {/* Vocal Delivery Practice Exercises */}
       <Card className="border-border">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">

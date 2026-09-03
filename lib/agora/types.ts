@@ -41,6 +41,7 @@ export interface TranscriptTurn {
   durationSeconds?: number
   fillerCount?: number
   wpm?: number
+  detectedFillersInTurn?: string[]
 }
 
 export interface CommunicationMetrics {
@@ -51,13 +52,16 @@ export interface CommunicationMetrics {
   confidenceScore: number // 0-100
   pauseQuality: "smooth" | "optimal" | "frequent pauses" | "long silences"
   totalDurationSeconds: number
+  candidateSpeakingSeconds: number
   totalWords: number
   detectedFillers: { word: string; count: number }[]
+  hasEnoughData: boolean
 }
 
 export interface FeedbackReport {
   overallScore: number
   grade: "A+" | "A" | "B+" | "B" | "C+" | "Needs Practice"
+  hasEnoughData: boolean
   rubric: {
     answerQuality: number // 40%
     clarityStructure: number // 30%
@@ -71,6 +75,8 @@ export interface FeedbackReport {
     averagePaceWpm: number
     totalFillers: number
     fillerSummary: string
+    candidateWords: number
+    speakingDurationSecs: number
   }
   nextSessionGoal: string
   recommendedDrill: {
