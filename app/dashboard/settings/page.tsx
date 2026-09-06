@@ -204,7 +204,9 @@ export default function SettingsPage() {
           .single()
 
         if (!error && data) {
-          if (data.theme) setTheme(data.theme as ThemeValue)
+          // Do NOT call setTheme here — next-themes persists the theme
+          // itself via its own localStorage key. Calling setTheme on every
+          // mount was the bug that forced dark mode on every tab switch.
           if (data.notifications) setNotifications(data.notifications as unknown as Notifications)
           if (data.privacy) setPrivacy(data.privacy as unknown as Privacy)
           if (data.audio) {
