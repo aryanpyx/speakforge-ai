@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useState, useCallback, useMemo } from "react"
 import { motion } from "framer-motion"
 import {
   Bell,
@@ -12,11 +12,9 @@ import {
   Sun,
   Monitor,
   Volume2,
-  ChevronRight,
   Check,
   Loader2,
   Play,
-  VolumeX,
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@/components/ui/button"
@@ -34,7 +32,7 @@ import {
 import { createClient } from "@/lib/supabase/client"
 import { useUser } from "@/components/providers/supabase-provider"
 
-type Theme = "light" | "dark" | "system"
+type ThemeValue = "light" | "dark" | "system"
 
 interface Notifications {
   email: boolean
@@ -59,7 +57,7 @@ interface AudioSettings {
   language: string
 }
 
-const themeOptions: { value: Theme; label: string; icon: React.ElementType }[] = [
+const themeOptions: { value: ThemeValue; label: string; icon: React.ElementType }[] = [
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
   { value: "system", label: "System", icon: Monitor },
@@ -88,8 +86,71 @@ const defaultAudio: AudioSettings = {
   language: "en-US",
 }
 
+// ---------------------------------------------------------------------------
+// Sub-components defined OUTSIDE the page component to avoid re-mount on render
+// ---------------------------------------------------------------------------
+function Section({
+  title,
+  description,
+  icon: Icon,
+  children,
+}: {
+  title: string
+  description: string
+  icon: React.ElementType
+  children: React.ReactNode
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="rounded-2xl border border-border bg-card p-6 space-y-5 shadow-sm"
+    >
+      <div className="flex items-start gap-4">
+        <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+          <Icon className="w-5 h-5 text-primary" />
+        </div>
+        <div>
+          <h3 className="font-semibold text-foreground text-base">{title}</h3>
+          <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
+        </div>
+      </div>
+      <Separator />
+      <div className="space-y-4">{children}</div>
+    </motion.div>
+  )
+}
+
+function ToggleRow({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string
+  description?: string
+  checked: boolean
+  onChange: (v: boolean) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-1">
+      <div>
+        <p className="text-sm font-medium text-foreground">{label}</p>
+        {description && (
+          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+        )}
+      </div>
+      <Switch checked={checked} onCheckedChange={onChange} />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Main Page
+// ---------------------------------------------------------------------------
 export default function SettingsPage() {
-  const supabase = createClient()
+  // Stable supabase singleton — not recreated on re-renders
+  const [supabase] = useState(() => createClient())
   const { user } = useUser()
   const { theme, setTheme } = useTheme()
 
@@ -108,7 +169,7 @@ export default function SettingsPage() {
     setMounted(true)
   }, [])
 
-  // Load settings from localStorage first (instant) then sync from Supabase
+  // Load settings once when the user is available
   useEffect(() => {
     if (!user?.id) {
       setIsLoading(false)
@@ -117,7 +178,7 @@ export default function SettingsPage() {
 
     const storageKey = `speakforge_settings_${user.id}`
 
-    // 1. Try local storage
+    // 1. Try local storage for instant hydration
     if (typeof window !== "undefined") {
       try {
         const cached = localStorage.getItem(storageKey)
@@ -126,13 +187,14 @@ export default function SettingsPage() {
           if (parsed.notifications) setNotifications(parsed.notifications)
           if (parsed.privacy) setPrivacy(parsed.privacy)
           if (parsed.audio) setAudio(parsed.audio)
+          // theme is managed by next-themes separately
         }
       } catch {
         // ignore
       }
     }
 
-    // 2. Fetch from Supabase
+    // 2. Sync from Supabase in background
     const load = async () => {
       try {
         const { data, error } = await supabase
@@ -142,7 +204,7 @@ export default function SettingsPage() {
           .single()
 
         if (!error && data) {
-          if (data.theme) setTheme(data.theme)
+          if (data.theme) setTheme(data.theme as ThemeValue)
           if (data.notifications) setNotifications(data.notifications as unknown as Notifications)
           if (data.privacy) setPrivacy(data.privacy as unknown as Privacy)
           if (data.audio) {
@@ -164,10 +226,11 @@ export default function SettingsPage() {
     }
 
     load()
-  }, [user?.id, setTheme, supabase])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
 
   // Play test audio chime
-  const handleTestAudio = () => {
+  const handleTestAudio = useCallback(() => {
     if (typeof window === "undefined") return
     try {
       setIsPlayingTestTone(true)
@@ -179,14 +242,12 @@ export default function SettingsPage() {
       gain.gain.setValueAtTime(volume * 0.3, audioCtx.currentTime)
 
       osc.type = "sine"
-      // Pleasant two-tone chime
-      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime) // C5
-      osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.15) // E5
-      osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.3) // G5
+      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime)
+      osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.15)
+      osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.3)
 
       osc.connect(gain)
       gain.connect(audioCtx.destination)
-
       osc.start()
       osc.stop(audioCtx.currentTime + 0.5)
 
@@ -197,9 +258,9 @@ export default function SettingsPage() {
     } catch {
       setIsPlayingTestTone(false)
     }
-  }
+  }, [audio.outputVolume])
 
-  const handleSave = async () => {
+  const handleSave = useCallback(async () => {
     setIsSaving(true)
 
     const payload = {
@@ -240,69 +301,37 @@ export default function SettingsPage() {
     setIsSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
-  }
+  }, [theme, notifications, privacy, audio, user?.id, supabase])
 
-  const Section = ({
-    title,
-    description,
-    icon: Icon,
-    children,
-  }: {
-    title: string
-    description: string
-    icon: React.ElementType
-    children: React.ReactNode
-  }) => (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="rounded-2xl border border-border bg-card p-6 space-y-5 shadow-sm"
-    >
-      <div className="flex items-start gap-4">
-        <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-          <Icon className="w-5 h-5 text-primary" />
-        </div>
-        <div>
-          <h3 className="font-semibold text-foreground text-base">{title}</h3>
-          <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
-        </div>
-      </div>
-      <Separator />
-      <div className="space-y-4">{children}</div>
-    </motion.div>
-  )
+  // Stable callbacks for notifications
+  const setNotifEmail = useCallback((v: boolean) => setNotifications((p) => ({ ...p, email: v })), [])
+  const setNotifPush = useCallback((v: boolean) => setNotifications((p) => ({ ...p, push: v })), [])
+  const setNotifSms = useCallback((v: boolean) => setNotifications((p) => ({ ...p, sms: v })), [])
+  const setNotifWeekly = useCallback((v: boolean) => setNotifications((p) => ({ ...p, weeklyReport: v })), [])
+  const setNotifReminders = useCallback((v: boolean) => setNotifications((p) => ({ ...p, sessionReminders: v })), [])
+  const setNotifAchievements = useCallback((v: boolean) => setNotifications((p) => ({ ...p, achievements: v })), [])
 
-  const ToggleRow = ({
-    label,
-    description,
-    checked,
-    onChange,
-  }: {
-    label: string
-    description?: string
-    checked: boolean
-    onChange: (v: boolean) => void
-  }) => (
-    <div className="flex items-center justify-between gap-4 py-1">
-      <div>
-        <p className="text-sm font-medium text-foreground">{label}</p>
-        {description && (
-          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
-        )}
-      </div>
-      <Switch checked={checked} onCheckedChange={onChange} />
-    </div>
-  )
+  // Stable callbacks for privacy
+  const setPrivacyProfile = useCallback((v: boolean) => setPrivacy((p) => ({ ...p, showProfile: v })), [])
+  const setPrivacyAnalytics = useCallback((v: boolean) => setPrivacy((p) => ({ ...p, shareAnalytics: v })), [])
+  const setPrivacyData = useCallback((v: boolean) => setPrivacy((p) => ({ ...p, dataCollection: v })), [])
 
-  if (isLoading && !mounted) {
+  // Stable callbacks for audio
+  const setAudioInput = useCallback((v: number[]) => setAudio((p) => ({ ...p, inputVolume: v })), [])
+  const setAudioOutput = useCallback((v: number[]) => setAudio((p) => ({ ...p, outputVolume: v })), [])
+  const setAudioNoise = useCallback((v: boolean) => setAudio((p) => ({ ...p, noiseCancellation: v })), [])
+  const setAudioGain = useCallback((v: boolean) => setAudio((p) => ({ ...p, autoGain: v })), [])
+  const setAudioLang = useCallback((v: string) => setAudio((p) => ({ ...p, language: v })), [])
+
+  const currentTheme = useMemo(() => (mounted ? (theme as ThemeValue | undefined) ?? "system" : "system"), [mounted, theme])
+
+  if (!mounted) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
       </div>
     )
   }
-
-  const currentTheme = mounted ? theme : "system"
 
   return (
     <div className="max-w-3xl mx-auto space-y-8">
@@ -386,38 +415,38 @@ export default function SettingsPage() {
           label="Email Notifications"
           description="Receive interview score reports and analysis via email"
           checked={notifications.email}
-          onChange={(v) => setNotifications((p) => ({ ...p, email: v }))}
+          onChange={setNotifEmail}
         />
         <ToggleRow
           label="Push Notifications"
           description="Browser alerts for live coaching and practice streaks"
           checked={notifications.push}
-          onChange={(v) => setNotifications((p) => ({ ...p, push: v }))}
+          onChange={setNotifPush}
         />
         <ToggleRow
           label="SMS Practice Alerts"
           description="Direct SMS alerts for scheduled interview sessions"
           checked={notifications.sms}
-          onChange={(v) => setNotifications((p) => ({ ...p, sms: v }))}
+          onChange={setNotifSms}
         />
         <Separator />
         <ToggleRow
           label="Weekly Performance Digest"
           description="Weekly summary of your voice clarity, WPM, and scores"
           checked={notifications.weeklyReport}
-          onChange={(v) => setNotifications((p) => ({ ...p, weeklyReport: v }))}
+          onChange={setNotifWeekly}
         />
         <ToggleRow
           label="Practice Streak Reminders"
           description="Gentle daily reminders to maintain your speaking habits"
           checked={notifications.sessionReminders}
-          onChange={(v) => setNotifications((p) => ({ ...p, sessionReminders: v }))}
+          onChange={setNotifReminders}
         />
         <ToggleRow
           label="Achievement Unlocks"
           description="Celebrate when you unlock new badges and reach goals"
           checked={notifications.achievements}
-          onChange={(v) => setNotifications((p) => ({ ...p, achievements: v }))}
+          onChange={setNotifAchievements}
         />
       </Section>
 
@@ -436,7 +465,7 @@ export default function SettingsPage() {
             <Volume2 className="w-4 h-4 text-muted-foreground shrink-0" />
             <Slider
               value={audio.inputVolume}
-              onValueChange={(v) => setAudio((p) => ({ ...p, inputVolume: v }))}
+              onValueChange={setAudioInput}
               max={100}
               step={1}
               className="flex-1"
@@ -453,7 +482,7 @@ export default function SettingsPage() {
             <Volume2 className="w-4 h-4 text-muted-foreground shrink-0" />
             <Slider
               value={audio.outputVolume}
-              onValueChange={(v) => setAudio((p) => ({ ...p, outputVolume: v }))}
+              onValueChange={setAudioOutput}
               max={100}
               step={1}
               className="flex-1"
@@ -482,23 +511,20 @@ export default function SettingsPage() {
           label="Acoustic Noise Suppression"
           description="Filter out background fans and room echo during calls"
           checked={audio.noiseCancellation}
-          onChange={(v) => setAudio((p) => ({ ...p, noiseCancellation: v }))}
+          onChange={setAudioNoise}
         />
         <ToggleRow
           label="Auto Gain Control (AGC)"
           description="Automatically adjust microphone sensitivity for consistent volume"
           checked={audio.autoGain}
-          onChange={(v) => setAudio((p) => ({ ...p, autoGain: v }))}
+          onChange={setAudioGain}
         />
 
         <div className="space-y-2 pt-1">
           <Label className="text-sm text-foreground flex items-center gap-2">
             <Globe className="w-4 h-4 text-primary" /> Preferred Speech Language
           </Label>
-          <Select
-            value={audio.language}
-            onValueChange={(v) => setAudio((p) => ({ ...p, language: v }))}
-          >
+          <Select value={audio.language} onValueChange={setAudioLang}>
             <SelectTrigger className="rounded-xl">
               <SelectValue />
             </SelectTrigger>
@@ -526,19 +552,19 @@ export default function SettingsPage() {
           label="Public Community Leaderboard"
           description="Allow others to see your practice score rank"
           checked={privacy.showProfile}
-          onChange={(v) => setPrivacy((p) => ({ ...p, showProfile: v }))}
+          onChange={setPrivacyProfile}
         />
         <ToggleRow
           label="Share Anonymous Analytics"
           description="Help benchmark interview scoring standards against global averages"
           checked={privacy.shareAnalytics}
-          onChange={(v) => setPrivacy((p) => ({ ...p, shareAnalytics: v }))}
+          onChange={setPrivacyAnalytics}
         />
         <ToggleRow
           label="Session Transcript Improvement"
           description="Allow speech transcript logging to improve AI follow-up precision"
           checked={privacy.dataCollection}
-          onChange={(v) => setPrivacy((p) => ({ ...p, dataCollection: v }))}
+          onChange={setPrivacyData}
         />
       </Section>
     </div>
