@@ -143,8 +143,8 @@ export default function SettingsPage() {
 
         if (!error && data) {
           if (data.theme) setTheme(data.theme)
-          if (data.notifications) setNotifications(data.notifications as Notifications)
-          if (data.privacy) setPrivacy(data.privacy as Privacy)
+          if (data.notifications) setNotifications(data.notifications as unknown as Notifications)
+          if (data.privacy) setPrivacy(data.privacy as unknown as Privacy)
           if (data.audio) {
             const a = data.audio as any
             setAudio({
@@ -231,7 +231,7 @@ export default function SettingsPage() {
         await supabase.from("user_settings").upsert({
           id: user.id,
           ...payload,
-        })
+        } as any)
       } catch {
         // ignore table errors
       }

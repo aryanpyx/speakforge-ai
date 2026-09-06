@@ -17,7 +17,7 @@ const SupabaseContext = createContext<SupabaseContextType>({
 })
 
 export function SupabaseProvider({ children }: { children: React.ReactNode }) {
-  const supabase = createClient()
+  const [supabase] = useState(() => createClient())
   const [user, setUser] = useState<User | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [isLoading, setIsLoading] = useState(true)

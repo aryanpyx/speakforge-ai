@@ -247,7 +247,7 @@ This project is licensed under the **MIT License**. Feel free to use and contrib
 
 <div align="center">
 
-**Built with passion by the SpeakForge Team for Hackathon VisionX**  
+**Built with passion by the SpeakForge Team**  
 *Empowering voices, building confidence, and landing dream careers.*
 
 [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://speakforge-ai.netlify.app/)

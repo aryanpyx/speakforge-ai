@@ -40,6 +40,7 @@ export interface Database {
           avatar_url?: string | null
           created_at?: string
         }
+        Relationships: []
       }
       user_settings: {
         Row: {
@@ -66,7 +67,56 @@ export interface Database {
           audio?: Json
           updated_at?: string
         }
+        Relationships: []
       }
+      interview_sessions: {
+        Row: {
+          id: string
+          user_id: string
+          title: string
+          type: string
+          score: number
+          duration_seconds: number
+          wpm: number | null
+          filler_count: number | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          title: string
+          type: string
+          score: number
+          duration_seconds: number
+          wpm?: number | null
+          filler_count?: number | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          title?: string
+          type?: string
+          score?: number
+          duration_seconds?: number
+          wpm?: number | null
+          filler_count?: number | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
     }
   }
 }

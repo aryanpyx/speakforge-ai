@@ -8,7 +8,7 @@ export interface ResourceItem {
   rating: number
   reviewsCount: number
   featured: boolean
-  tags: string[]
+  tags?: string[]
   author: string
   youtubeId?: string
   podcastDuration?: string
