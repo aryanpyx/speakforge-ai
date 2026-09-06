@@ -7,11 +7,37 @@ __v0_jsx-dev-runtime.ts
 .vercel/
 next.user-config.*
 
-# Environment variables
+# Environment variables and secrets
+.env
+.env*
 .env*.local
+.env.production
+.env.development
+.env.staging
+.env.test
+*.env
+*.env.*
+!.env.example
 
 # Common ignores
 node_modules
 .next/
 .DS_Store
 *.tsbuildinfo
+
+# Logs & Debuggers
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+
+# OS & Editor
+Thumbs.db
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

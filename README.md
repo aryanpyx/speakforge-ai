@@ -173,8 +173,8 @@ SpeakForge/
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/aryanpyx/SpeakForge.git
-cd SpeakForge
+git clone https://github.com/aryanpyx/speakforge-ai.git
+cd speakforge-ai
 ```
 
 ### 2. Install Dependencies

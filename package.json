@@ -1,7 +1,12 @@
 {
-  "name": "my-project",
+  "name": "speakforge-ai",
   "version": "0.1.0",
+  "description": "SpeakForge AI - The Real-Time AI Voice & Communication Mastery Flight Simulator",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aryanpyx/speakforge-ai.git"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
