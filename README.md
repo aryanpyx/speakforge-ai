@@ -18,7 +18,7 @@
 
 ---
 
-### 🌐 [**Experience Live App → https://speakforge-voice.netlify.app/**]
+### 🌐 **Experience Live App → https://speakforge-voice.netlify.app/**
 
 ---
 
