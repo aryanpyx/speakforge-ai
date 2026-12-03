@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/select"
 import { createClient } from "@/lib/supabase/client"
 import { useUser } from "@/components/providers/supabase-provider"
+import { TEMP_AUTH_DISABLED } from "@/lib/temp-auth"
 
 type ThemeValue = "light" | "dark" | "system"
 
@@ -194,7 +195,12 @@ export default function SettingsPage() {
       }
     }
 
-    // 2. Sync from Supabase in background
+    // 2. Sync from Supabase in background (skipped in temporary auth mode)
+    if (TEMP_AUTH_DISABLED) {
+      setIsLoading(false)
+      return
+    }
+
     const load = async () => {
       try {
         const { data, error } = await supabase
@@ -288,8 +294,8 @@ export default function SettingsPage() {
       }
     }
 
-    // Save to Supabase if connected
-    if (user?.id) {
+    // Save to Supabase if connected (skipped in temporary auth mode)
+    if (!TEMP_AUTH_DISABLED && user?.id) {
       try {
         await supabase.from("user_settings").upsert({
           id: user.id,

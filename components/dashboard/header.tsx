@@ -16,6 +16,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { createClient } from "@/lib/supabase/client"
 import { useUser } from "@/components/providers/supabase-provider"
+import { TEMP_AUTH_DISABLED, signOutTempUser } from "@/lib/temp-auth"
 import { ThemeToggle } from "@/components/theme-toggle"
 
 export function DashboardHeader() {
@@ -34,6 +35,12 @@ export function DashboardHeader() {
     .slice(0, 2)
 
   const handleSignOut = async () => {
+    if (TEMP_AUTH_DISABLED) {
+      signOutTempUser()
+      router.push("/login")
+      router.refresh()
+      return
+    }
     await supabase.auth.signOut()
     router.push("/login")
     router.refresh()

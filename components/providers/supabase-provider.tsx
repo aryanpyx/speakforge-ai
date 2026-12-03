@@ -3,6 +3,13 @@
 import { createContext, useContext, useEffect, useState } from "react"
 import type { Session, User } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/client"
+import {
+  TEMP_AUTH_DISABLED,
+  TEMP_AUTH_EVENT,
+  getActiveOrDefaultTempUser,
+  toSupabaseSession,
+  toSupabaseUser,
+} from "@/lib/temp-auth"
 
 interface SupabaseContextType {
   user: User | null
@@ -23,6 +30,26 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
+    if (TEMP_AUTH_DISABLED) {
+      const syncTempUser = () => {
+        const tempRecord = getActiveOrDefaultTempUser()
+        const tempUser = toSupabaseUser(tempRecord)
+        const tempSession = toSupabaseSession(tempUser)
+        setUser(tempUser)
+        setSession(tempSession)
+        setIsLoading(false)
+      }
+
+      syncTempUser()
+      window.addEventListener(TEMP_AUTH_EVENT, syncTempUser)
+      window.addEventListener("storage", syncTempUser)
+
+      return () => {
+        window.removeEventListener(TEMP_AUTH_EVENT, syncTempUser)
+        window.removeEventListener("storage", syncTempUser)
+      }
+    }
+
     // Get the initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)

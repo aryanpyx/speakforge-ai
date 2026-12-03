@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/client"
+import { TEMP_AUTH_DISABLED, signOutTempUser } from "@/lib/temp-auth"
 
 const mainNavItems = [
   {
@@ -86,6 +87,12 @@ export function DashboardSidebar() {
   const [isMobileOpen, setIsMobileOpen] = useState(false)
 
   const handleSignOut = async () => {
+    if (TEMP_AUTH_DISABLED) {
+      signOutTempUser()
+      router.push("/login")
+      router.refresh()
+      return
+    }
     await supabase.auth.signOut()
     router.push("/login")
     router.refresh()

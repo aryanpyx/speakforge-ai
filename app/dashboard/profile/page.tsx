@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { createClient } from "@/lib/supabase/client"
 import { useUser } from "@/components/providers/supabase-provider"
 import { getUserSessions, calculateUserStats } from "@/lib/sessions"
+import { TEMP_AUTH_DISABLED, getTempProfile, saveTempProfile } from "@/lib/temp-auth"
 
 const badges = [
   { label: "Early Adopter", variant: "secondary" as const },
@@ -34,7 +35,7 @@ type ProfileForm = {
 
 export default function ProfilePage() {
   const supabase = createClient()
-  const { user } = useUser()
+  const { user, isLoading: userLoading } = useUser()
 
   const [userStats, setUserStats] = useState({
     totalSessions: 0,
@@ -95,9 +96,24 @@ export default function ProfilePage() {
   })
   const [draft, setDraft] = useState<ProfileForm>(form)
 
-  // Load profile from Supabase on mount
+  // Load profile from temporary storage or Supabase on mount
   useEffect(() => {
-    if (!user) return
+    if (userLoading) return
+    if (!user) {
+      setIsLoading(false)
+      return
+    }
+
+    if (TEMP_AUTH_DISABLED) {
+      const tempProfile = getTempProfile(user.id, {
+        name: typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "",
+        email: user.email ?? "",
+      })
+      setForm(tempProfile)
+      setDraft(tempProfile)
+      setIsLoading(false)
+      return
+    }
 
     const load = async () => {
       const { data } = await supabase
@@ -121,12 +137,20 @@ export default function ProfilePage() {
     }
 
     load()
-  }, [user]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user, userLoading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSave = async () => {
     if (!user) return
     setIsSaving(true)
     setSaveError(null)
+
+    if (TEMP_AUTH_DISABLED) {
+      saveTempProfile(user.id, draft)
+      setForm(draft)
+      setIsEditing(false)
+      setIsSaving(false)
+      return
+    }
 
     const { error } = await supabase
       .from("profiles")

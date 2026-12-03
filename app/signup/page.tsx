@@ -8,6 +8,7 @@ import { Sparkles, Mail, Lock, Eye, EyeOff, ArrowRight, User, Check, AlertCircle
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { createClient } from "@/lib/supabase/client"
+import { TEMP_AUTH_DISABLED, loginWithTempUser, signupWithTempUser } from "@/lib/temp-auth"
 
 const benefits = [
   "Unlimited AI practice sessions",
@@ -32,6 +33,13 @@ export default function SignupPage() {
     setIsLoading(true)
     setError(null)
 
+    if (TEMP_AUTH_DISABLED) {
+      signupWithTempUser({ fullName: name, email })
+      router.push("/dashboard")
+      router.refresh()
+      return
+    }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -53,6 +61,15 @@ export default function SignupPage() {
 
   const handleOAuth = async (provider: "google" | "github") => {
     setError(null)
+    if (TEMP_AUTH_DISABLED) {
+      loginWithTempUser(
+        provider === "google" ? "google.user@speakforge.local" : "github.user@speakforge.local",
+        provider === "google" ? "Google User" : "GitHub User"
+      )
+      router.push("/dashboard")
+      router.refresh()
+      return
+    }
     await supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: `${window.location.origin}/auth/callback` },
@@ -141,6 +158,11 @@ export default function SignupPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
+            {TEMP_AUTH_DISABLED && (
+              <div className="p-3 mb-4 rounded-xl bg-primary/10 border border-primary/20 text-xs text-primary">
+                Temporary access mode is active — enter any name and email/username to access immediately without email confirmation.
+              </div>
+            )}
             {/* Email Confirmed State */}
             {confirmed ? (
               <div className="flex flex-col items-center gap-4 py-6 text-center">
@@ -185,15 +207,15 @@ export default function SignupPage() {
                 {/* Email Input */}
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">
-                    Email
+                    {TEMP_AUTH_DISABLED ? "Email or Username" : "Email"}
                   </label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                     <input
-                      type="email"
+                      type={TEMP_AUTH_DISABLED ? "text" : "email"}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Enter your email"
+                      placeholder={TEMP_AUTH_DISABLED ? "Enter any email or username" : "Enter your email"}
                       required
                       className="w-full pl-10 pr-4 py-3 rounded-xl bg-muted/50 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                     />
@@ -211,9 +233,9 @@ export default function SignupPage() {
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Create a password"
-                      required
-                      minLength={8}
+                      placeholder={TEMP_AUTH_DISABLED ? "Any password (optional)" : "Create a password"}
+                      required={!TEMP_AUTH_DISABLED}
+                      minLength={TEMP_AUTH_DISABLED ? undefined : 8}
                       className="w-full pl-10 pr-12 py-3 rounded-xl bg-muted/50 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                     />
                     <button
@@ -225,7 +247,9 @@ export default function SignupPage() {
                     </button>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Must be at least 8 characters
+                    {TEMP_AUTH_DISABLED
+                      ? "Optional in temporary mode (any password accepted)"
+                      : "Must be at least 8 characters"}
                   </p>
                 </div>
 

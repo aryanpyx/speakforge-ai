@@ -1,6 +1,7 @@
 "use client"
 
 import { createClient } from "@/lib/supabase/client"
+import { TEMP_AUTH_DISABLED } from "@/lib/temp-auth"
 
 export interface UserSessionRecord {
   id: string
@@ -45,35 +46,37 @@ export async function getUserSessions(userId: string): Promise<UserSessionRecord
     }
   }
 
-  // Attempt to fetch from Supabase if table exists
-  try {
-    const supabase = createClient()
-    const { data, error } = await supabase
-      .from("interview_sessions" as any)
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
+  // Attempt to fetch from Supabase if table exists (skip for temporary local users)
+  if (!TEMP_AUTH_DISABLED && !userId.startsWith("temp_")) {
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("interview_sessions" as any)
+        .select("*")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
 
-    if (!error && data && Array.isArray(data) && data.length > 0) {
-      const mapped: UserSessionRecord[] = data.map((d: any) => ({
-        id: d.id,
-        userId: d.user_id,
-        title: d.title || "Voice AI Interview",
-        type: d.type || "Interview Practice",
-        score: d.score || 0,
-        durationSeconds: d.duration_seconds || 0,
-        wpm: d.wpm,
-        fillerCount: d.filler_count,
-        createdAt: d.created_at,
-      }))
-      // Sync local cache
-      if (typeof window !== "undefined") {
-        localStorage.setItem(STORAGE_PREFIX + userId, JSON.stringify(mapped))
+      if (!error && data && Array.isArray(data) && data.length > 0) {
+        const mapped: UserSessionRecord[] = data.map((d: any) => ({
+          id: d.id,
+          userId: d.user_id,
+          title: d.title || "Voice AI Interview",
+          type: d.type || "Interview Practice",
+          score: d.score || 0,
+          durationSeconds: d.duration_seconds || 0,
+          wpm: d.wpm,
+          fillerCount: d.filler_count,
+          createdAt: d.created_at,
+        }))
+        // Sync local cache
+        if (typeof window !== "undefined") {
+          localStorage.setItem(STORAGE_PREFIX + userId, JSON.stringify(mapped))
+        }
+        return mapped
       }
-      return mapped
+    } catch {
+      // Table doesn't exist yet or offline, continue with local cache
     }
-  } catch {
-    // Table doesn't exist yet or offline, continue with local cache
   }
 
   return localSessions
@@ -114,24 +117,26 @@ export async function saveUserSession(session: {
     }
   }
 
-  // Attempt to save to Supabase
-  try {
-    const supabase = createClient()
-    await supabase.from("interview_sessions" as any).insert([
-      {
-        id: newRecord.id,
-        user_id: newRecord.userId,
-        title: newRecord.title,
-        type: newRecord.type,
-        score: newRecord.score,
-        duration_seconds: newRecord.durationSeconds,
-        wpm: newRecord.wpm,
-        filler_count: newRecord.fillerCount,
-        created_at: newRecord.createdAt,
-      },
-    ])
-  } catch {
-    // Ignore if table not created
+  // Attempt to save to Supabase (skip for temporary local users)
+  if (!TEMP_AUTH_DISABLED && !session.userId.startsWith("temp_")) {
+    try {
+      const supabase = createClient()
+      await supabase.from("interview_sessions" as any).insert([
+        {
+          id: newRecord.id,
+          user_id: newRecord.userId,
+          title: newRecord.title,
+          type: newRecord.type,
+          score: newRecord.score,
+          duration_seconds: newRecord.durationSeconds,
+          wpm: newRecord.wpm,
+          filler_count: newRecord.fillerCount,
+          created_at: newRecord.createdAt,
+        },
+      ])
+    } catch {
+      // Ignore if table not created
+    }
   }
 
   return newRecord
